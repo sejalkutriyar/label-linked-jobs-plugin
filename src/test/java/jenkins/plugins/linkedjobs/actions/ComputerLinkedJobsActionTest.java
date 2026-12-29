@@ -28,13 +28,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
-import hudson.model.Node;
+import hudson.model.ParametersDefinitionProperty;
+import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import hudson.slaves.DumbSlave;
 import java.util.List;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 public class ComputerLinkedJobsActionTest {
@@ -74,5 +78,23 @@ public class ComputerLinkedJobsActionTest {
 
         assertNull(action.getNode(), "the computer should have lost its node");
         assertTrue(action.getLinkedJobs().isEmpty(), "a deleted agent should have no linked jobs");
+    }
+
+    @Test
+    void enabledOnlyLinkedJobsHideDisabledTriggerSources(JenkinsRule j) throws Exception {
+        DumbSlave agent = j.createSlave("agent", "linux", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "other")));
+        FreeStyleProject source = j.createFreeStyleProject("disabled-source");
+        source.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        source.disable();
+
+        try (var client = j.createWebClient()) {
+            String page = client.getPage(agent, "linkedjobs/?enabledOnly=true").asNormalizedText();
+            assertTrue(page.contains("target"));
+            assertFalse(page.contains("disabled-source"));
+        }
     }
 }
