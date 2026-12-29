@@ -24,6 +24,7 @@ package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
@@ -33,6 +34,7 @@ import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.List;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
+import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.MockFolder;
@@ -42,6 +44,23 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 
 @WithJenkins
 class LabelDashboardActionTest {
+
+    @Test
+    void restApiExportsTriggeredJobDetails(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+
+        HtmlPage api = j.createWebClient().goTo("labelsdashboard/api/json");
+        String json = api.getWebResponse().getContentAsString();
+
+        assertTrue(json.contains("\"triggeredJob\""));
+        assertTrue(json.contains("\"triggeringJobs\""));
+        assertTrue(json.contains("target"));
+        assertTrue(json.contains("trigger"));
+    }
 
     @Test
     void excludesDisabledJobsFromSingleNodeWarnings(JenkinsRule j) throws Exception {

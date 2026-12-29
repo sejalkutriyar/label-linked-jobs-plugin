@@ -4,9 +4,12 @@ import hudson.model.AbstractProject;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.kohsuke.stapler.export.Exported;
+import org.kohsuke.stapler.export.ExportedBean;
 
 // POJO to represent a triggered job and the list
 // of the job(s) triggering it
+@ExportedBean(defaultVisibility = 2)
 public class TriggeredJob {
 
     private AbstractProject<?, ?> triggeredJob;
@@ -24,10 +27,12 @@ public class TriggeredJob {
         }
     }
 
+    @Exported
     public AbstractProject<?, ?> getTriggeredJob() {
         return triggeredJob;
     }
 
+    @Exported
     public List<AbstractProject<?, ?>> getTriggeringJobs() {
         triggeringJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return triggeringJobs;
