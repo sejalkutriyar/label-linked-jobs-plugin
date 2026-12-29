@@ -24,6 +24,11 @@ public class TriggeredJob {
         }
     }
 
+    /** Removes trigger sources that cannot trigger a build because they are disabled. */
+    public void removeDisabledTriggeringJobs() {
+        triggeringJobs.removeIf(AbstractProject::isDisabled);
+    }
+
     public AbstractProject<?, ?> getTriggeredJob() {
         return triggeredJob;
     }
