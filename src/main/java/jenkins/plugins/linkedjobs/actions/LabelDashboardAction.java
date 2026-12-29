@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobLabelsHelper;
 import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
@@ -170,22 +171,18 @@ public class LabelDashboardAction implements RootAction {
             if (!(job instanceof TopLevelItem)) {
                 continue;
             }
-            Label assignedLabel = job.getAssignedLabel();
-            if (assignedLabel == null) {
-                // should we do something particular for jobs with no labels?
-                continue;
-            }
-
-            for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
-                if (nodesSelfLabels.contains(labelAtom)) {
-                    // skip label that corresponds to a node name
-                    // see getNodesData()
-                    continue;
+            for (Label assignedLabel : JobLabelsHelper.getRelevantLabels(job)) {
+                for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
+                    if (nodesSelfLabels.contains(labelAtom)) {
+                        // skip label that corresponds to a node name
+                        // see getNodesData()
+                        continue;
+                    }
+                    if (!tmpResult.containsKey(labelAtom)) {
+                        tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
+                    }
+                    tmpResult.get(labelAtom).addJob(job);
                 }
-                if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
-                }
-                tmpResult.get(labelAtom).addJob(job);
             }
         }
 
@@ -258,8 +255,7 @@ public class LabelDashboardAction implements RootAction {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
-            Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
+            if (JobLabelsHelper.getRelevantLabels(job).isEmpty()) {
                 noLabelsJobs.add(job);
             }
         }
@@ -328,7 +324,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            if (isOrphanedLabel(job.getAssignedLabel())) {
+            if (JobLabelsHelper.getRelevantLabels(job).stream().anyMatch(this::isOrphanedLabel)) {
                 orphanedJobs.add(job);
             }
         }
@@ -364,22 +360,16 @@ public class LabelDashboardAction implements RootAction {
             // On the other hand, maybe we could ignore MatrixProject and
             // try to process hudson.matrix.MatrixConfiguration, which are NOT TopLevelItem
             // but are apparently part of the getAllItems loop
-            Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
-                // if job.getAssignedLabel is null then the job can run
-                // anywhere, so we're fine - that is, assuming there's more
-                // than one node/slave in the infra
-                continue;
-            }
-
-            Node node = isSingleNode(jobLabel);
-            // that fact that the job can run on a single-node
-            // is indicated by node being not null
-            if (node != null) {
-                if (!tmpResult.containsKey(node)) {
-                    tmpResult.put(node, new NodeData(node));
+            for (Label jobLabel : JobLabelsHelper.getRelevantLabels(job)) {
+                Node node = isSingleNode(jobLabel);
+                // that fact that the job can run on a single-node
+                // is indicated by node being not null
+                if (node != null) {
+                    if (!tmpResult.containsKey(node)) {
+                        tmpResult.put(node, new NodeData(node));
+                    }
+                    tmpResult.get(node).addJob(job);
                 }
-                tmpResult.get(node).addJob(job);
             }
         }
 
@@ -433,15 +423,12 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            Label assignedLabel = job.getAssignedLabel();
-            if (assignedLabel == null) {
-                continue;
-            }
-
-            for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
-                    // ok, this corresponds to a node's self label. Let's use it
-                    tmpResult.get(labelAtom).addJob(job);
+            for (Label assignedLabel : JobLabelsHelper.getRelevantLabels(job)) {
+                for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
+                    if (tmpResult.containsKey(labelAtom)) {
+                        // ok, this corresponds to a node's self label. Let's use it
+                        tmpResult.get(labelAtom).addJob(job);
+                    }
                 }
             }
         }

@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobLabelsHelper;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
@@ -68,14 +69,15 @@ public abstract class AbstractLinkedJobsAction implements Action {
                 continue;
             }
 
-            Label jobLabel = job.getAssignedLabel();
-            if (isLabelRelevant(jobLabel)) {
-                JobsGroup matchingJobGroup = tmpResult.get(jobLabel);
-                if (matchingJobGroup == null) {
-                    matchingJobGroup = new JobsGroup(jobLabel);
-                    tmpResult.put(jobLabel, matchingJobGroup);
+            for (Label jobLabel : JobLabelsHelper.getRelevantLabels(job)) {
+                if (isLabelRelevant(jobLabel)) {
+                    JobsGroup matchingJobGroup = tmpResult.get(jobLabel);
+                    if (matchingJobGroup == null) {
+                        matchingJobGroup = new JobsGroup(jobLabel);
+                        tmpResult.put(jobLabel, matchingJobGroup);
+                    }
+                    matchingJobGroup.addJob(job);
                 }
-                matchingJobGroup.addJob(job);
             }
         }
 
