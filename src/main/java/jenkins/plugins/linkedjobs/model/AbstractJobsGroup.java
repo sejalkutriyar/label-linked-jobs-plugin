@@ -128,7 +128,13 @@ public abstract class AbstractJobsGroup {
     /** Remove disabled targets from each kind of job shown in this group. */
     public void removeDisabledJobs() {
         jobs.removeIf(AbstractProject::isDisabled);
-        triggeredJobs.removeIf(job -> job.getTriggeredJob().isDisabled());
+        triggeredJobs.removeIf(job -> {
+            if (job.getTriggeredJob().isDisabled()) {
+                return true;
+            }
+            job.removeDisabledTriggeringJobs();
+            return job.getTriggeringJobs().isEmpty();
+        });
         jobsWithLabelDefaultValue.removeIf(AbstractProject::isDisabled);
     }
 
