@@ -24,6 +24,7 @@ package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
@@ -235,5 +236,24 @@ class LabelDashboardActionTest {
         assertEquals(1, orphaned.size());
         assertSame(target, orphaned.getFirst().getTriggeredJob());
         assertEquals(List.of(trigger), orphaned.getFirst().getTriggeringJobs());
+    }
+
+    @Test
+    void dashboardApiExportsTriggeredJobDetails(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        String response = wc.goTo("labelsdashboard/api/json").getWebResponse().getContentAsString();
+
+        assertTrue(response.contains("\"triggeredJob\""));
+        assertTrue(response.contains("\"triggeringJobs\""));
+        assertTrue(response.contains("target"));
+        assertTrue(response.contains("trigger"));
     }
 }
